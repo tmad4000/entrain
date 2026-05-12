@@ -1,0 +1,27 @@
+# entrain
+
+A kinesthetic AI partner. You move; it moves back.
+
+Not to grade you. Not to teach you. To *play with you* — build motifs together, develop a private vocabulary, and eventually attune to your nervous system the way a great comedian's timing or a teacher's voice does.
+
+> Working name. The project is "an embodied agent that co-regulates through movement (and later, voice and breath)." See [VISION.md](VISION.md).
+
+## Status
+
+Pre-implementation. Design phase. Started 2026-05-12.
+
+- [VISION.md](VISION.md) — the bigger story (co-regulation, consciousness modulation, lineage)
+- [docs/architecture.md](docs/architecture.md) — two-tier loop, perception / expression, motif memory
+- [prompts/base-prompt-v1.md](prompts/base-prompt-v1.md) — the base prompt for the agent
+- [docs/open-questions.md](docs/open-questions.md) — design forks not yet decided
+
+Tracking work in beads — `bd ready` to see what's next.
+
+## Ancestry
+
+- [`github.com/tmad4000/Dancebot`](https://github.com/tmad4000/Dancebot) (Mar 2026) — abstract gestural companion, knob-driven visuals. Different concept (response-as-vibe rather than response-as-partner), but the camera + pose plumbing is reusable.
+
+## Cousin projects
+
+- **Tone-of-voice modulation** (sibling) — same co-regulation premise applied to spoken prosody. Should eventually share a "user nervous-system model" with entrain.
+- **Desktop companions Kitsune & Nymeria** (`openclaw-kitsune`) — animated creatures with personality. Could become entrain's embodiment when the substrate's ready.
