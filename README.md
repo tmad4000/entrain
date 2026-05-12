@@ -35,6 +35,18 @@ Browser-side errors / warnings / info posts to `/api/frontend-log` and stream in
 
 Everything runs locally. No data leaves the browser.
 
+## Test harness
+
+The pose-feature math is pure JS (no DOM, no MediaPipe), exported from `src/features.mjs`. Test it headlessly:
+
+```bash
+node tests/run-features.mjs                            # runs against synthetic wave fixture
+node tests/run-features.mjs path/to/trace.json         # against your own recorded trace
+node tests/make-fixture.mjs > tests/fixtures/foo.json  # regenerate the synthetic fixture
+```
+
+Record your own trace from the browser: click **● record 5s trace** in the bottom-right. A `trace-YYYY-MM-DD….json` file downloads to your Downloads folder. Load it back via **load trace…** to replay without a camera (useful for debugging partner rendering against the same motion repeatedly).
+
 ## Ancestry
 
 - [`github.com/tmad4000/Dancebot`](https://github.com/tmad4000/Dancebot) (Mar 2026) — abstract gestural companion, knob-driven visuals. Different concept (response-as-vibe rather than response-as-partner), but the camera + pose plumbing is reusable.

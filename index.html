@@ -16,6 +16,9 @@
       --fg: #e8e8f0;
       --fg-dim: rgba(232,232,240,0.55);
       --accent: #b8a8ff;
+      --warn: #e9d18b;
+      --bad: #ff8c8c;
+      --good: #8be9a8;
     }
     @media (prefers-color-scheme: light) {
       :root {
@@ -29,6 +32,9 @@
         --fg: #1a1a22;
         --fg-dim: rgba(26,26,34,0.55);
         --accent: #6648c8;
+        --warn: #a66e00;
+        --bad: #b03333;
+        --good: #2a8a4a;
       }
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -57,7 +63,7 @@
       border-radius: 18px;
       display: none;
     }
-    body.live #partner { display: block; }
+    body.live #partner, body.replay #partner { display: block; }
     #start {
       position: relative;
       z-index: 20;
@@ -78,7 +84,6 @@
     #start:disabled { opacity: 0.5; cursor: wait; }
     #start.hidden { opacity: 0; pointer-events: none; display: none; }
 
-    /* self-pip — small webcam preview bottom-left */
     #self-pip {
       position: fixed;
       bottom: 16px; left: 16px;
@@ -91,6 +96,7 @@
       z-index: 5;
     }
     body.live #self-pip { display: block; }
+    body.replay #self-pip { display: none; }
     #self-pip video {
       width: 100%; height: 100%;
       object-fit: cover;
@@ -123,7 +129,7 @@
       max-width: 80vw;
       z-index: 15;
     }
-    body.live #status { display: none; }
+    body.live #status, body.replay #status { display: none; }
 
     #mode {
       position: fixed; top: 12px; left: 50%;
@@ -134,9 +140,11 @@
       text-transform: uppercase;
       display: none;
       z-index: 10;
+      text-align: center;
     }
-    body.live #mode { display: block; }
+    body.live #mode, body.replay #mode { display: block; }
     #mode b { color: var(--accent); font-weight: 600; }
+    #mode .source { color: var(--fg-dim); margin-left: 12px; font-size: 10px; }
 
     #panel {
       position: fixed; top: 16px; right: 16px;
@@ -152,7 +160,7 @@
       opacity: 0;
       transition: opacity 0.4s ease;
     }
-    #panel.visible { opacity: 1; }
+    body.live #panel, body.replay #panel { opacity: 1; }
     #panel h3 {
       font-size: 10px;
       text-transform: uppercase;
@@ -192,24 +200,48 @@
       color: var(--fg);
       text-align: right;
     }
-    #notes {
+    #diag {
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px solid var(--panel-border);
       color: var(--fg-dim);
-      font-size: 11px;
-      line-height: 1.4;
-    }
-    #fps {
-      font-family: ui-monospace, monospace;
-      color: var(--fg-dim);
       font-size: 10px;
+      line-height: 1.5;
+      font-family: ui-monospace, monospace;
     }
+    #diag span.good { color: var(--good); }
+    #diag span.warn { color: var(--warn); }
+    #diag span.bad  { color: var(--bad); }
+
+    /* control bar: bottom-right tools (record, load trace) */
+    #tools {
+      position: fixed;
+      bottom: 16px; right: 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 12;
+    }
+    .tool-btn {
+      padding: 8px 12px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      color: var(--fg);
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      cursor: pointer;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .tool-btn:hover { background: var(--panel-border); }
+    .tool-btn.active { color: var(--accent); border-color: var(--accent); }
+    .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #file-input { display: none; }
   </style>
 </head>
 <body>
-  <div id="version">entrain · v0.2.0 · phase 1.2 — partner mirrors you</div>
-  <div id="mode">mode: <b>MIRROR</b></div>
+  <div id="version">entrain · v0.2.1 · phase 1.2 — partner mirrors you</div>
+  <div id="mode">mode: <b>MIRROR</b><span class="source" id="source-tag"></span></div>
 
   <div id="stage">
     <canvas id="partner"></canvas>
@@ -223,7 +255,7 @@
   </div>
 
   <div id="panel">
-    <h3>derived features (yours)</h3>
+    <h3>derived features</h3>
     <div class="feature">
       <div class="label">motion</div>
       <div class="bar"><div class="fill" id="bar-motion"></div></div>
@@ -249,19 +281,26 @@
       <div class="bar"></div>
       <div class="val" id="val-focal">—</div>
     </div>
-    <div id="notes">
-      MIRROR mode: partner copies your pose 1:1. Real partner behavior comes in Phase 2 (strategies + mood). For now: do anything, partner does it back.
-      <br><br>
-      <span id="fps">fps: —</span>
+
+    <div id="diag">
+      <div>backend: <span id="d-backend">—</span></div>
+      <div>fps: <span id="d-fps">—</span> · detections: <span id="d-det">0</span></div>
+      <div>last detect age: <span id="d-age">—</span></div>
+      <div>visibility (chest avg): <span id="d-vis">—</span></div>
+      <div id="d-err"></div>
     </div>
   </div>
 
-  <div id="status">click "start camera" — needs webcam permission · runs entirely locally</div>
+  <div id="tools">
+    <button class="tool-btn" id="btn-record" disabled>● record 5s trace</button>
+    <button class="tool-btn" id="btn-load">load trace…</button>
+    <input type="file" id="file-input" accept=".json,application/json">
+  </div>
+
+  <div id="status">click "start camera" — needs webcam permission · runs entirely locally · or "load trace…" to replay a saved fixture</div>
 
   <script type="module">
     // ─── frontend logging → backend ────────────────────────────────────
-    // Posts to /api/frontend-log (handled by serve.py) so errors/warns/info
-    // stream in the terminal alongside the dev server output.
     function feLog(level, message, error, context) {
       try {
         fetch("/api/frontend-log", {
@@ -303,7 +342,12 @@
       PoseLandmarker,
       FilesetResolver,
     } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs";
+    import {
+      KP, SKELETON_EDGES, dist, midpoint, torsoMids,
+      motionEnergy, openness, symmetry, verticality, focalLimb,
+    } from "./src/features.mjs";
 
+    // ─── dom refs ──────────────────────────────────────────────────────
     const video = document.getElementById("video");
     const overlay = document.getElementById("overlay");
     const octx = overlay.getContext("2d");
@@ -311,35 +355,28 @@
     const pctx = partner.getContext("2d");
     const startBtn = document.getElementById("start");
     const statusEl = document.getElementById("status");
-    const panelEl = document.getElementById("panel");
-    const fpsEl = document.getElementById("fps");
+    const sourceTag = document.getElementById("source-tag");
+    const btnRecord = document.getElementById("btn-record");
+    const btnLoad = document.getElementById("btn-load");
+    const fileInput = document.getElementById("file-input");
+    const dBackend = document.getElementById("d-backend");
+    const dFps = document.getElementById("d-fps");
+    const dDet = document.getElementById("d-det");
+    const dAge = document.getElementById("d-age");
+    const dVis = document.getElementById("d-vis");
+    const dErr = document.getElementById("d-err");
 
-    // ─── pose landmarks (MediaPipe Pose: 33 keypoints) ─────────────────
-    const KP = {
-      NOSE: 0,
-      L_SHOULDER: 11, R_SHOULDER: 12,
-      L_ELBOW: 13, R_ELBOW: 14,
-      L_WRIST: 15, R_WRIST: 16,
-      L_HIP: 23, R_HIP: 24,
-      L_KNEE: 25, R_KNEE: 26,
-      L_ANKLE: 27, R_ANKLE: 28,
-    };
-    const EDGES_SELF = [
-      [KP.L_SHOULDER, KP.R_SHOULDER],
-      [KP.L_SHOULDER, KP.L_ELBOW], [KP.L_ELBOW, KP.L_WRIST],
-      [KP.R_SHOULDER, KP.R_ELBOW], [KP.R_ELBOW, KP.R_WRIST],
-      [KP.L_SHOULDER, KP.L_HIP], [KP.R_SHOULDER, KP.R_HIP],
-      [KP.L_HIP, KP.R_HIP],
-      [KP.L_HIP, KP.L_KNEE], [KP.L_KNEE, KP.L_ANKLE],
-      [KP.R_HIP, KP.R_KNEE], [KP.R_KNEE, KP.R_ANKLE],
-    ];
-
+    // ─── state ─────────────────────────────────────────────────────────
     let poseLandmarker = null;
-    let lastVideoTime = -1;
-    let lastFrameTs = performance.now();
+    let backend = "—";
+    let detections = 0;
+    let lastDetectionTs = 0;
     let fpsEma = 30;
+    let lastFrameTs = performance.now();
     const history = [];
     const HISTORY_MS = 300;
+    let recording = null;     // { startTs, frames: [...] } when recording
+    let replay = null;        // { trace, startWall } when replaying
 
     // ─── boot ──────────────────────────────────────────────────────────
     async function init() {
@@ -349,23 +386,44 @@
         const vision = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
         );
-        poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-            delegate: "GPU",
-          },
-          runningMode: "VIDEO",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
+        try {
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath:
+                "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+              delegate: "GPU",
+            },
+            runningMode: "VIDEO",
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.4,
+            minPosePresenceConfidence: 0.4,
+            minTrackingConfidence: 0.4,
+          });
+          backend = "GPU";
+        } catch (gpuErr) {
+          feLog("warn", "GPU delegate failed, falling back to CPU: " + gpuErr.message);
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath:
+                "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+              delegate: "CPU",
+            },
+            runningMode: "VIDEO",
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.4,
+            minPosePresenceConfidence: 0.4,
+            minTrackingConfidence: 0.4,
+          });
+          backend = "CPU";
+        }
+        dBackend.textContent = backend;
+        dBackend.className = backend === "GPU" ? "good" : "warn";
         startBtn.disabled = false;
-        statusEl.textContent = "model loaded. click start camera.";
-        feLog("info", "pose model loaded");
+        statusEl.textContent = "model loaded (" + backend + "). click start camera, or load trace.";
+        feLog("info", "pose model loaded on " + backend);
       } catch (err) {
         statusEl.textContent = "model load failed: " + err.message;
+        dErr.innerHTML = "<span class='bad'>model load failed</span>";
         feLog("error", "model load failed: " + err.message, err);
       }
     }
@@ -383,9 +441,10 @@
         await video.play();
         document.body.classList.add("live");
         sizeCanvases();
-        panelEl.classList.add("visible");
+        sourceTag.textContent = "· source: camera";
+        btnRecord.disabled = false;
         feLog("info", "camera live", null, `${video.videoWidth}x${video.videoHeight}`);
-        requestAnimationFrame(loop);
+        scheduleNext();
       } catch (err) {
         startBtn.classList.remove("hidden");
         statusEl.textContent = "camera denied or unavailable: " + err.message;
@@ -395,12 +454,10 @@
 
     function sizeCanvases() {
       const dpr = window.devicePixelRatio || 1;
-      // partner — match displayed size
       const pRect = partner.getBoundingClientRect();
       partner.width = pRect.width * dpr;
       partner.height = pRect.height * dpr;
       pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // self pip overlay — match displayed size
       const oRect = overlay.getBoundingClientRect();
       overlay.width = oRect.width * dpr;
       overlay.height = oRect.height * dpr;
@@ -408,41 +465,120 @@
     }
     window.addEventListener("resize", sizeCanvases);
 
-    function loop() {
-      const now = performance.now();
-      const dt = now - lastFrameTs;
-      lastFrameTs = now;
-      if (dt > 0) fpsEma = 0.92 * fpsEma + 0.08 * (1000 / dt);
-      fpsEl.textContent = "fps: " + fpsEma.toFixed(0);
-
-      if (video.currentTime !== lastVideoTime) {
-        lastVideoTime = video.currentTime;
-        const result = poseLandmarker.detectForVideo(video, now);
-        if (result.landmarks && result.landmarks.length > 0) {
-          const lm = result.landmarks[0];
-          history.push({ t: now, lm });
-          while (history.length > 0 && now - history[0].t > HISTORY_MS) history.shift();
-          drawSelfOverlay(lm);
-          drawPartner(lm);
-          updateFeatures(lm);
-        } else {
-          octx.clearRect(0, 0, overlay.width, overlay.height);
-          pctx.clearRect(0, 0, partner.width, partner.height);
-        }
+    // ─── detection loop ────────────────────────────────────────────────
+    // Use requestVideoFrameCallback when available — fires once per new
+    // video frame from the MediaStream. Falls back to RAF. This avoids the
+    // unreliable video.currentTime tick that previously dropped detection
+    // after the first ~second on Chrome.
+    function scheduleNext() {
+      if (replay) {
+        requestAnimationFrame(tickReplay);
+        return;
       }
-      requestAnimationFrame(loop);
+      if (typeof video.requestVideoFrameCallback === "function") {
+        video.requestVideoFrameCallback(tickCamera);
+      } else {
+        requestAnimationFrame(() => tickCamera(performance.now()));
+      }
     }
 
-    // ─── self overlay (small skeleton on user pip) ─────────────────────
+    function tickCamera(now) {
+      const t = typeof now === "number" ? now : performance.now();
+      const dt = t - lastFrameTs;
+      lastFrameTs = t;
+      if (dt > 0) fpsEma = 0.92 * fpsEma + 0.08 * (1000 / dt);
+      dFps.textContent = fpsEma.toFixed(0);
+
+      let lm = null;
+      try {
+        const result = poseLandmarker.detectForVideo(video, t);
+        if (result.landmarks && result.landmarks.length > 0) {
+          lm = result.landmarks[0];
+          detections++;
+          lastDetectionTs = t;
+          dDet.textContent = detections;
+        }
+      } catch (err) {
+        feLog("error", "detectForVideo threw: " + err.message, err);
+        dErr.innerHTML = "<span class='bad'>detect error: " + err.message + "</span>";
+      }
+
+      processFrame(lm, t);
+      scheduleNext();
+    }
+
+    function tickReplay(now) {
+      const t = performance.now();
+      const elapsed = t - replay.startWall;
+      // find the frame closest to elapsed time
+      const frames = replay.trace.frames;
+      while (replay.idx < frames.length - 1 && frames[replay.idx + 1].t <= elapsed) {
+        replay.idx++;
+      }
+      const f = frames[replay.idx];
+      const dt = t - lastFrameTs;
+      lastFrameTs = t;
+      if (dt > 0) fpsEma = 0.92 * fpsEma + 0.08 * (1000 / dt);
+      dFps.textContent = fpsEma.toFixed(0);
+
+      processFrame(f?.lm ?? null, t);
+
+      // loop the trace
+      if (elapsed >= frames[frames.length - 1].t + 500) {
+        replay.startWall = t;
+        replay.idx = 0;
+      }
+      requestAnimationFrame(tickReplay);
+    }
+
+    function processFrame(lm, t) {
+      if (!lm) {
+        // refresh the "last age" display
+        if (lastDetectionTs > 0) {
+          dAge.innerHTML = `<span class='warn'>${((t - lastDetectionTs) / 1000).toFixed(1)}s</span>`;
+        }
+        return;
+      }
+      dAge.innerHTML = `<span class='good'>${((t - lastDetectionTs) / 1000).toFixed(2)}s</span>`;
+
+      history.push({ t, lm });
+      while (history.length > 0 && t - history[0].t > HISTORY_MS) history.shift();
+
+      drawSelfOverlay(lm);
+      drawPartner(lm);
+      updateFeatures(lm);
+      updateVisDiag(lm);
+
+      // recording
+      if (recording) {
+        recording.frames.push({ t: t - recording.startTs, lm: cloneLandmarks(lm) });
+        if (t - recording.startTs >= 5000) finishRecording();
+      }
+    }
+
+    function cloneLandmarks(lm) {
+      return lm.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+    }
+
+    function updateVisDiag(lm) {
+      const chest = [KP.L_SHOULDER, KP.R_SHOULDER, KP.L_HIP, KP.R_HIP];
+      let sum = 0;
+      for (const k of chest) sum += (lm[k]?.visibility ?? 1);
+      const avg = sum / chest.length;
+      dVis.textContent = avg.toFixed(2);
+      dVis.className = avg > 0.6 ? "good" : (avg > 0.3 ? "warn" : "bad");
+    }
+
+    // ─── self overlay ──────────────────────────────────────────────────
     function drawSelfOverlay(lm) {
       const w = overlay.getBoundingClientRect().width;
       const h = overlay.getBoundingClientRect().height;
       octx.clearRect(0, 0, w, h);
       octx.lineWidth = 1.5;
       octx.strokeStyle = "rgba(184, 168, 255, 0.65)";
-      for (const [a, b] of EDGES_SELF) {
+      for (const [a, b] of SKELETON_EDGES) {
         const pa = lm[a], pb = lm[b];
-        if ((pa.visibility ?? 1) < 0.4 || (pb.visibility ?? 1) < 0.4) continue;
+        if ((pa.visibility ?? 1) < 0.3 || (pb.visibility ?? 1) < 0.3) continue;
         octx.beginPath();
         octx.moveTo(pa.x * w, pa.y * h);
         octx.lineTo(pb.x * w, pb.y * h);
@@ -451,46 +587,48 @@
       octx.fillStyle = "rgba(232, 232, 240, 0.85)";
       for (let i = 0; i < lm.length; i++) {
         const p = lm[i];
-        if ((p.visibility ?? 1) < 0.4) continue;
+        if ((p.visibility ?? 1) < 0.3) continue;
         octx.beginPath();
         octx.arc(p.x * w, p.y * h, i === KP.NOSE ? 3 : 1.6, 0, Math.PI * 2);
         octx.fill();
       }
     }
 
-    // ─── partner figure (mirrors user via MIRROR coupling) ─────────────
+    // ─── partner figure ────────────────────────────────────────────────
+    let currentMotion = 0;
     function drawPartner(lm) {
       const rect = partner.getBoundingClientRect();
       const w = rect.width;
       const h = rect.height;
       pctx.clearRect(0, 0, w, h);
 
-      // visibility check — bail if torso isn't visible
-      const need = [KP.L_SHOULDER, KP.R_SHOULDER, KP.L_HIP, KP.R_HIP];
+      // very lenient — only need shoulders to draw a head + arms
+      const need = [KP.L_SHOULDER, KP.R_SHOULDER];
       for (const k of need) {
-        if ((lm[k].visibility ?? 1) < 0.4) return;
+        if ((lm[k]?.visibility ?? 1) < 0.2) return;
       }
+      // hips can be missing (sitting, cropped); fall back to shoulder-derived
+      const hasHips = (lm[KP.L_HIP]?.visibility ?? 1) >= 0.2
+                   && (lm[KP.R_HIP]?.visibility ?? 1) >= 0.2;
 
-      // mirror x so partner reads like a mirror (visually matches user's mirrored video)
       const pt = (i) => ({ x: 1 - lm[i].x, y: lm[i].y, v: lm[i].visibility ?? 1 });
 
-      const vidW = video.videoWidth || 1280;
-      const vidH = video.videoHeight || 720;
+      const vidW = (replay ? 1280 : (video.videoWidth || 1280));
+      const vidH = (replay ? 720  : (video.videoHeight || 720));
 
-      // body anchors
       const ls = pt(KP.L_SHOULDER), rs = pt(KP.R_SHOULDER);
-      const lh = pt(KP.L_HIP),       rh = pt(KP.R_HIP);
       const shoulderMid = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 };
-      const hipMid =      { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 };
+      const hipMid = hasHips
+        ? { x: (pt(KP.L_HIP).x + pt(KP.R_HIP).x) / 2,
+            y: (pt(KP.L_HIP).y + pt(KP.R_HIP).y) / 2 }
+        : { x: shoulderMid.x, y: shoulderMid.y + 0.18 };  // estimate
 
-      // torso length in pixels-of-video
       const torsoPx = Math.hypot(
         (shoulderMid.x - hipMid.x) * vidW,
         (shoulderMid.y - hipMid.y) * vidH
       );
-      if (torsoPx < 20) return;
+      if (torsoPx < 12) return;
 
-      // map: hipMid → (canvas center, lower third); torso ~26% of canvas height
       const targetTorso = h * 0.26;
       const scale = targetTorso / torsoPx;
       const cx = w / 2;
@@ -500,19 +638,22 @@
         y: cy + (p.y - hipMid.y) * vidH * scale,
       });
 
-      // resolve all keypoints in canvas space
       const c = {
         ls: toC(ls), rs: toC(rs),
         le: toC(pt(KP.L_ELBOW)),  re: toC(pt(KP.R_ELBOW)),
         lw: toC(pt(KP.L_WRIST)),  rw: toC(pt(KP.R_WRIST)),
-        lh: toC(lh),               rh: toC(rh),
-        lk: toC(pt(KP.L_KNEE)),   rk: toC(pt(KP.R_KNEE)),
-        la: toC(pt(KP.L_ANKLE)),  ra: toC(pt(KP.R_ANKLE)),
+        lh: hasHips ? toC(pt(KP.L_HIP)) : null,
+        rh: hasHips ? toC(pt(KP.R_HIP)) : null,
+        lk: hasHips ? toC(pt(KP.L_KNEE)) : null,
+        rk: hasHips ? toC(pt(KP.R_KNEE)) : null,
+        la: hasHips ? toC(pt(KP.L_ANKLE)) : null,
+        ra: hasHips ? toC(pt(KP.R_ANKLE)) : null,
       };
       const shoulderMidC = { x: (c.ls.x + c.rs.x) / 2, y: (c.ls.y + c.rs.y) / 2 };
-      const hipMidC      = { x: (c.lh.x + c.rh.x) / 2, y: (c.lh.y + c.rh.y) / 2 };
+      const hipMidC = hasHips
+        ? { x: (c.lh.x + c.rh.x) / 2, y: (c.lh.y + c.rh.y) / 2 }
+        : { x: shoulderMidC.x, y: shoulderMidC.y + targetTorso };
 
-      // head — placed above shoulders along the torso direction (more stable than nose alone)
       const upX = shoulderMidC.x - hipMidC.x;
       const upY = shoulderMidC.y - hipMidC.y;
       const headR = Math.hypot(upX, upY) * 0.38;
@@ -521,9 +662,8 @@
         y: shoulderMidC.y + upY * 0.55,
       };
 
-      // draw body limbs — thick rounded strokes
-      const stroke = getCss("--partner-stroke");
-      const fill   = getCss("--partner-fill");
+      const stroke = cssVar("--partner-stroke");
+      const fill   = cssVar("--partner-fill");
       pctx.strokeStyle = stroke;
       pctx.fillStyle   = fill;
       pctx.lineCap = "round";
@@ -531,59 +671,69 @@
       pctx.lineWidth = Math.max(8, headR * 0.32);
 
       const draw = (a, b, vis) => {
-        if (vis < 0.4) return;
+        if (!a || !b || vis < 0.2) return;
         pctx.beginPath();
         pctx.moveTo(a.x, a.y);
         pctx.lineTo(b.x, b.y);
         pctx.stroke();
       };
-      const v = (i) => (lm[i].visibility ?? 1);
+      const v = (i) => (lm[i]?.visibility ?? 1);
 
       // arms
       draw(c.ls, c.le, Math.min(v(KP.L_SHOULDER), v(KP.L_ELBOW)));
-      draw(c.le, c.lw, Math.min(v(KP.L_ELBOW), v(KP.L_WRIST)));
+      draw(c.le, c.lw, Math.min(v(KP.L_ELBOW),    v(KP.L_WRIST)));
       draw(c.rs, c.re, Math.min(v(KP.R_SHOULDER), v(KP.R_ELBOW)));
-      draw(c.re, c.rw, Math.min(v(KP.R_ELBOW), v(KP.R_WRIST)));
+      draw(c.re, c.rw, Math.min(v(KP.R_ELBOW),    v(KP.R_WRIST)));
 
-      // torso outline (slightly thicker block shape) — quad through shoulders & hips
-      pctx.beginPath();
-      pctx.moveTo(c.ls.x, c.ls.y);
-      pctx.lineTo(c.rs.x, c.rs.y);
-      pctx.lineTo(c.rh.x, c.rh.y);
-      pctx.lineTo(c.lh.x, c.lh.y);
-      pctx.closePath();
-      pctx.fillStyle = stroke + "40"; // semi-transparent hex (~25%)
-      pctx.fill();
-      pctx.strokeStyle = stroke;
-      pctx.stroke();
+      // torso quad (if hips known)
+      if (hasHips) {
+        pctx.beginPath();
+        pctx.moveTo(c.ls.x, c.ls.y);
+        pctx.lineTo(c.rs.x, c.rs.y);
+        pctx.lineTo(c.rh.x, c.rh.y);
+        pctx.lineTo(c.lh.x, c.lh.y);
+        pctx.closePath();
+        pctx.fillStyle = stroke + "40";
+        pctx.fill();
+        pctx.strokeStyle = stroke;
+        pctx.stroke();
 
-      // legs
-      draw(c.lh, c.lk, Math.min(v(KP.L_HIP), v(KP.L_KNEE)));
-      draw(c.lk, c.la, Math.min(v(KP.L_KNEE), v(KP.L_ANKLE)));
-      draw(c.rh, c.rk, Math.min(v(KP.R_HIP), v(KP.R_KNEE)));
-      draw(c.rk, c.ra, Math.min(v(KP.R_ANKLE), v(KP.R_KNEE)));
+        // legs
+        draw(c.lh, c.lk, Math.min(v(KP.L_HIP),  v(KP.L_KNEE)));
+        draw(c.lk, c.la, Math.min(v(KP.L_KNEE), v(KP.L_ANKLE)));
+        draw(c.rh, c.rk, Math.min(v(KP.R_HIP),  v(KP.R_KNEE)));
+        draw(c.rk, c.ra, Math.min(v(KP.R_KNEE), v(KP.R_ANKLE)));
+      } else {
+        // just shoulder line
+        pctx.strokeStyle = stroke;
+        pctx.beginPath();
+        pctx.moveTo(c.ls.x, c.ls.y);
+        pctx.lineTo(c.rs.x, c.rs.y);
+        pctx.stroke();
+      }
 
-      // hands & feet
+      // hands & feet dots
       pctx.fillStyle = fill;
       const r = pctx.lineWidth * 0.6;
-      for (const p of [c.lw, c.rw, c.la, c.ra]) {
+      const dots = [c.lw, c.rw];
+      if (hasHips) dots.push(c.la, c.ra);
+      for (const p of dots) {
+        if (!p) continue;
         pctx.beginPath();
         pctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         pctx.fill();
       }
 
-      // ── head + face ──
-      // skin
+      // head + face
       pctx.fillStyle = fill;
       pctx.beginPath();
       pctx.arc(headC.x, headC.y, headR, 0, Math.PI * 2);
       pctx.fill();
 
-      // eyes (two small filled circles)
       const eyeOffsetX = headR * 0.36;
       const eyeOffsetY = -headR * 0.10;
       const eyeR = headR * 0.13;
-      const faceInk = getCss("--face-ink");
+      const faceInk = cssVar("--face-ink");
       pctx.fillStyle = faceInk;
       pctx.beginPath();
       pctx.arc(headC.x - eyeOffsetX, headC.y + eyeOffsetY, eyeR, 0, Math.PI * 2);
@@ -592,7 +742,6 @@
       pctx.arc(headC.x + eyeOffsetX, headC.y + eyeOffsetY, eyeR, 0, Math.PI * 2);
       pctx.fill();
 
-      // mouth — soft curve, opens slightly with motion energy
       const m = currentMotion;
       const mouthW = headR * (0.42 + m * 0.25);
       const mouthOpen = headR * (0.06 + m * 0.30);
@@ -603,69 +752,17 @@
       pctx.stroke();
     }
 
-    function getCss(name) {
+    function cssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
 
-    // ─── derived features ──────────────────────────────────────────────
-    let currentMotion = 0;
-    function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-
-    function motionEnergy() {
-      if (history.length < 2) return 0;
-      const oldest = history[0], newest = history[history.length - 1];
-      const dt = (newest.t - oldest.t) / 1000;
-      if (dt <= 0) return 0;
-      const tracked = [KP.L_WRIST, KP.R_WRIST, KP.L_ELBOW, KP.R_ELBOW, KP.L_SHOULDER, KP.R_SHOULDER, KP.L_HIP, KP.R_HIP, KP.NOSE];
-      let total = 0;
-      for (const i of tracked) total += dist(oldest.lm[i], newest.lm[i]);
-      return Math.min(1, total / tracked.length / dt * 3.5);
-    }
-    function torsoMids(lm) {
-      const shoulderMid = { x: (lm[KP.L_SHOULDER].x + lm[KP.R_SHOULDER].x) / 2, y: (lm[KP.L_SHOULDER].y + lm[KP.R_SHOULDER].y) / 2 };
-      const hipMid =      { x: (lm[KP.L_HIP].x + lm[KP.R_HIP].x) / 2,           y: (lm[KP.L_HIP].y + lm[KP.R_HIP].y) / 2 };
-      return { shoulderMid, hipMid, length: dist(shoulderMid, hipMid) };
-    }
-    function openness(lm) {
-      const { length } = torsoMids(lm);
-      if (length < 1e-4) return 0;
-      const a = dist(lm[KP.L_WRIST], lm[KP.R_SHOULDER]);
-      const b = dist(lm[KP.R_WRIST], lm[KP.L_SHOULDER]);
-      return Math.min(1, (a + b) / 2 / length / 1.6);
-    }
-    function symmetry(lm) {
-      const pairs = [[KP.L_SHOULDER, KP.R_SHOULDER], [KP.L_ELBOW, KP.R_ELBOW], [KP.L_WRIST, KP.R_WRIST], [KP.L_HIP, KP.R_HIP], [KP.L_KNEE, KP.R_KNEE], [KP.L_ANKLE, KP.R_ANKLE]];
-      const cx = (lm[KP.L_SHOULDER].x + lm[KP.R_SHOULDER].x) / 2;
-      let diff = 0;
-      for (const [l, r] of pairs) {
-        const lMirroredX = 2 * cx - lm[l].x;
-        diff += Math.hypot(lMirroredX - lm[r].x, lm[l].y - lm[r].y);
-      }
-      return Math.max(0, 1 - (diff / pairs.length) * 6);
-    }
-    function verticality(lm) {
-      const { shoulderMid, hipMid } = torsoMids(lm);
-      const dx = shoulderMid.x - hipMid.x;
-      const dy = hipMid.y - shoulderMid.y;
-      return Math.atan2(dx, dy) * 180 / Math.PI;
-    }
-    function focalLimb() {
-      if (history.length < 2) return "—";
-      const oldest = history[0], newest = history[history.length - 1];
-      const dt = (newest.t - oldest.t) / 1000;
-      if (dt <= 0) return "—";
-      const limbs = [["L arm", KP.L_WRIST], ["R arm", KP.R_WRIST], ["L leg", KP.L_ANKLE], ["R leg", KP.R_ANKLE], ["head", KP.NOSE]];
-      let max = 0, name = "—";
-      for (const [n, k] of limbs) {
-        const d = dist(oldest.lm[k], newest.lm[k]) / dt;
-        if (d > max) { max = d; name = n; }
-      }
-      return max < 0.05 ? "still" : name;
-    }
     function updateFeatures(lm) {
-      const m = motionEnergy();
+      const m = motionEnergy(history);
       currentMotion = m;
-      const o = openness(lm), s = symmetry(lm), v = verticality(lm), f = focalLimb();
+      const o = openness(lm);
+      const s = symmetry(lm);
+      const v = verticality(lm);
+      const f = focalLimb(history);
       setBar("motion", m, m.toFixed(2));
       setBar("open", o, o.toFixed(2));
       setBar("sym", s, s.toFixed(2));
@@ -675,6 +772,71 @@
     function setBar(name, fill01, valueText) {
       document.getElementById("bar-" + name).style.width = (fill01 * 100).toFixed(0) + "%";
       document.getElementById("val-" + name).textContent = valueText;
+    }
+
+    // ─── trace recorder ────────────────────────────────────────────────
+    function startRecording() {
+      recording = { startTs: performance.now(), frames: [] };
+      btnRecord.classList.add("active");
+      btnRecord.textContent = "● recording…";
+      feLog("info", "trace recording started");
+    }
+    function finishRecording() {
+      const trace = {
+        version: 1,
+        recorded: new Date().toISOString(),
+        duration_ms: recording.frames.length > 0
+          ? recording.frames[recording.frames.length - 1].t
+          : 0,
+        frame_count: recording.frames.length,
+        videoWidth: video.videoWidth,
+        videoHeight: video.videoHeight,
+        frames: recording.frames,
+      };
+      const blob = new Blob([JSON.stringify(trace)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      a.href = url;
+      a.download = `trace-${stamp}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      feLog("info", `trace saved · ${trace.frame_count} frames over ${trace.duration_ms}ms`);
+      recording = null;
+      btnRecord.classList.remove("active");
+      btnRecord.textContent = "● record 5s trace";
+    }
+    btnRecord.addEventListener("click", () => {
+      if (recording) return;
+      startRecording();
+    });
+
+    // ─── trace loader / replay ─────────────────────────────────────────
+    btnLoad.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const trace = JSON.parse(text);
+        if (!trace.frames || !Array.isArray(trace.frames)) {
+          throw new Error("invalid trace: missing 'frames' array");
+        }
+        startReplay(trace);
+      } catch (err) {
+        feLog("error", "trace load failed: " + err.message, err);
+        statusEl.textContent = "trace load failed: " + err.message;
+      }
+    });
+    function startReplay(trace) {
+      replay = { trace, startWall: performance.now(), idx: 0 };
+      document.body.classList.remove("live");
+      document.body.classList.add("replay");
+      startBtn.classList.add("hidden");
+      sourceTag.textContent = `· source: trace (${trace.frame_count} frames)`;
+      sizeCanvases();
+      feLog("info", `replaying trace: ${trace.frame_count} frames, ${trace.duration_ms}ms`);
+      scheduleNext();
     }
 
     startBtn.addEventListener("click", startCamera);

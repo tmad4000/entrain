@@ -194,6 +194,71 @@ This is the comedian-timing / spiritual-master analogy *in code*.
 
 ---
 
+## 5b. Sonic sibling — musical call-and-response (added 2026-05-12 mid-session)
+
+Jacob's add: the same agent could live in pure sound, *totally independently*:
+
+> I make some sounds like ba-doom ba-doom ba-doom, and it's kind of musical. It makes them back to me and maybe adds some musical play on top of it, like adding more notes responding to me. In a way that sounds musically collaborative and good. You could even be doing improv games with me.
+
+This is actually the **purest form** of the prosody-as-substrate idea — music *is* pure prosody. Body motion has prosody embedded in it; speech has prosody on top of words; music has nothing but. So the sonic sibling is in some ways the cleanest version of the whole project.
+
+### Why it's a sibling, not the same thing
+
+Different stack:
+- Mic input via Web Audio API (not MediaPipe Pose)
+- Pitch detection (Pitchy / autocorrelation / YIN), onset detection (rolling RMS), tempo estimation (inter-onset intervals)
+- Output: WebAudio synth + samples (Tone.js helpful here) — or eventually voice-clone of the user (Jacob has voice samples — eerie/playful option)
+
+Same architecture:
+- Two-tier loop (fast acoustic coupling + slow LLM director)
+- Same 7-strategy palette: MIRROR (echo), SHIFT (transpose / change tempo), DEVELOP (motif variation), INTRODUCE (new phrase), RETURN (callback to earlier riff), PAUSE (rest), REFUSE (stay quiet on purpose)
+- Same INTEREST objective, same motif-memory frame, same mood drift
+- Same `base-prompt-v1` works almost verbatim — swap "shape" for "phrase," "motion" for "rhythm"
+
+### Closest precedent
+
+**François Pachet's *Continuator*** — exactly this for MIDI improvisation, late 90s / early 2000s. Markov-chain note continuation that musicians described as feeling like "an extension of themselves." Bob Sturm's deep-learning follow-ons. Google **Magenta**'s call-and-response models (DeepDrumMR, MusicVAE bridges).
+
+Less computational: Bobby McFerrin's *Circle Songs* — a vocal-loop improv tradition where one person sets a phrase and others build on it.
+
+### Improv games as a generalized frame
+
+The three modalities all share one ancestor: **improv as a co-regulation discipline.**
+
+- *Theater improv* — verbal / scene-based ("Yes and", word-at-a-time, gibberish scenes, mirror exercises)
+- *Dance improv* — kinesthetic (Authentic Movement, contact improv)
+- *Musical improv* — sonic (jazz trading-fours, gospel call-and-response, raga dialogue)
+
+What they share: a partner who **listens for what you just offered, accepts it, and adds something compatible-but-new**. "Yes-and" is the prosocial nervous system rule. The entrain agent is fundamentally an improv partner — the medium changes, the discipline doesn't.
+
+Specific games worth porting:
+- **Trading fours** — you make 4 beats / one phrase, partner answers in 4 beats / one phrase
+- **Build the loop** — each turn adds one new element while keeping the previous; collaboratively grow a layered groove
+- **Question and answer** — your phrase ends on rising contour ("?"); partner answers with falling contour (".")
+- **Pass the beat** — clap a rhythm; partner takes one element from it and transforms; you respond
+- **Mirror with delay** — copy faithfully but a beat behind (creates harmony / call-and-echo)
+- **One-element transformation** — partner picks ONE thing from what you did (tempo? pitch? loudness? rhythm? timbre?) and varies just that
+
+These all map cleanly to the strategy palette — they're just *named modes* of the same response logic.
+
+### Improv reading list to fill out
+
+(For the polyvagal-strategy-mapping ticket, but more so — to actually understand the underlying art.)
+
+- Keith Johnstone — *Impro* (the seminal text on theater improv principles)
+- Patricia Ryan Madson — *Improv Wisdom*
+- Stephen Nachmanovitch — *Free Play* (improv as life practice)
+- Derek Bailey — *Improvisation: Its Nature and Practice in Music*
+- Vijay Iyer — papers on rhythmic cognition + improv
+- Authentic Movement literature (Janet Adler, Tina Stromsted) — moving with a witness
+- Augusto Boal — *Games for Actors and Non-Actors*
+
+### Status
+
+Tracked as a future ticket. Not building yet — finish kinesthetic Phase 1–3 first. But the architecture is being shaped with the sonic sibling in mind: features module, motif memory, strategy palette all live above any specific medium.
+
+---
+
 ## 6. Lineage to draw from
 
 - Stephen Porges — polyvagal theory, co-regulation through prosody

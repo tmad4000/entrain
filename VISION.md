@@ -21,13 +21,19 @@ Movement is the substrate where the limbic system actually lives. Most "AI chara
 
 Movement is also harder than text (slower per "word", lossier) — which is the point. The constraint forces honesty.
 
-## Three modalities, one substrate
+## Modalities, one substrate
+
+All of these are the same agent in different media. They share the strategy palette, the motif-memory model, the INTEREST objective, the mood drift, and — eventually — a shared user nervous-system model (arousal, attention, openness, rigidity, mood-arc).
 
 1. **Movement** (this project) — webcam pose → animated partner → state coupling
-2. **Voice** (sibling project: tone-of-voice modulation) — speech → state-aware prosody → spoken response
-3. **Face + breath** (later) — facial expression and breath as higher-bandwidth channels
+2. **Sonic** (sibling, future) — mic → pitch/onset/tempo → musical call-and-response partner (improv games: trading fours, build-the-loop, mirror-with-delay). The *purest* form of the prosody-as-substrate idea — music is nothing but prosody. See [docs/brainstorm-session-1.md §5b](docs/brainstorm-session-1.md).
+3. **Voice** (sibling: tone-of-voice modulation project) — speech → state-aware prosody → spoken response. Closer cousin to sonic than to movement.
+4. **Face + breath** (later) — facial expression and breath as higher-bandwidth channels
+5. **Verbal improv** (later, possible) — text/voice improv games (Yes-And, word-at-a-time). Closer to theater improv tradition.
 
-The three should eventually share a **nervous-system model** of the user (arousal, attention, openness, rigidity, mood-arc) so an agent in any modality is doing the same job.
+### Improv as the generalized discipline
+
+What unites these is **improv as a co-regulation practice**. Theater improv (verbal), dance improv (kinesthetic), musical improv (sonic) — they all teach the same nervous-system skill: *listen for what your partner just offered, accept it, and add something compatible-but-new.* The "Yes-and" rule is the prosocial nervous system rule. The entrain agent is fundamentally an improv partner — the medium changes, the discipline doesn't.
 
 ## The "invited influence" frame
 
