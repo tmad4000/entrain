@@ -8,14 +8,29 @@ Not to grade you. Not to teach you. To *play with you* — build motifs together
 
 ## Status
 
-Pre-implementation. Design phase. Started 2026-05-12.
+Phase 1.1 in progress (2026-05-12). Pose pipeline live — webcam → MediaPipe Pose → keypoint overlay + derived features. No character or AI yet; this is the substrate.
 
 - [VISION.md](VISION.md) — the bigger story (co-regulation, consciousness modulation, lineage)
 - [docs/architecture.md](docs/architecture.md) — two-tier loop, perception / expression, motif memory
 - [prompts/base-prompt-v1.md](prompts/base-prompt-v1.md) — the base prompt for the agent
+- [docs/brainstorm-session-1.md](docs/brainstorm-session-1.md) — full design archaeology
 - [docs/open-questions.md](docs/open-questions.md) — design forks not yet decided
 
 Tracking work in beads — `bd ready` to see what's next.
+
+## Run
+
+```bash
+./serve.sh
+# → http://localhost:8731 (auto-increments if 8731 is taken)
+```
+
+Then open the URL in Chrome / Safari / any modern browser, click **Start camera**, grant permission, and move around. You should see:
+- A live skeleton tracking your body
+- Five derived features (motion / openness / symmetry / verticality / focal limb) reacting to your motion
+- ~30fps on a recent Mac
+
+Everything runs locally. No data leaves the browser.
 
 ## Ancestry
 
