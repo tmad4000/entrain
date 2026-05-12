@@ -3,28 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>entrain — pose pipeline (Phase 1.1)</title>
+  <title>entrain — phase 1.2 — partner mirrors you</title>
   <style>
     :root {
       --bg: #0e0e14;
+      --partner-bg: rgba(255,255,255,0.025);
+      --partner-stroke: #b8a8ff;
+      --partner-fill: #e8e8f0;
+      --face-ink: #1a1a22;
       --panel: rgba(255,255,255,0.04);
       --panel-border: rgba(255,255,255,0.08);
       --fg: #e8e8f0;
       --fg-dim: rgba(232,232,240,0.55);
       --accent: #b8a8ff;
-      --good: #8be9a8;
-      --warn: #e9d18b;
     }
     @media (prefers-color-scheme: light) {
       :root {
         --bg: #f5f3ee;
+        --partner-bg: rgba(0,0,0,0.025);
+        --partner-stroke: #6648c8;
+        --partner-fill: #1a1a22;
+        --face-ink: #f5f3ee;
         --panel: rgba(0,0,0,0.04);
         --panel-border: rgba(0,0,0,0.08);
         --fg: #1a1a22;
         --fg-dim: rgba(26,26,34,0.55);
         --accent: #6648c8;
-        --good: #2a8a4a;
-        --warn: #a66e00;
       }
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -46,30 +50,69 @@
       position: fixed; inset: 0;
       display: flex; align-items: center; justify-content: center;
     }
-    #video, #overlay {
-      position: absolute;
-      max-width: 90vw; max-height: 80vh;
-      width: auto; height: auto;
-      transform: scaleX(-1);  /* mirror */
-      border-radius: 12px;
+    #partner {
+      width: min(85vw, 760px);
+      height: min(82vh, 920px);
+      background: var(--partner-bg);
+      border-radius: 18px;
+      display: none;
     }
-    #video { object-fit: contain; background: #000; }
-    #overlay { pointer-events: none; }
+    body.live #partner { display: block; }
     #start {
-      padding: 14px 28px;
+      position: relative;
+      z-index: 20;
+      padding: 18px 36px;
       background: var(--accent);
       color: var(--bg);
       border: none;
       border-radius: 999px;
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
       transition: transform 0.1s ease, opacity 0.2s ease;
+      box-shadow: 0 8px 32px rgba(184, 168, 255, 0.25);
     }
     #start:hover { transform: scale(1.04); }
     #start:active { transform: scale(0.98); }
-    #start.hidden { opacity: 0; pointer-events: none; }
+    #start:disabled { opacity: 0.5; cursor: wait; }
+    #start.hidden { opacity: 0; pointer-events: none; display: none; }
+
+    /* self-pip — small webcam preview bottom-left */
+    #self-pip {
+      position: fixed;
+      bottom: 16px; left: 16px;
+      width: 220px; height: 165px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--panel-border);
+      background: #000;
+      display: none;
+      z-index: 5;
+    }
+    body.live #self-pip { display: block; }
+    #self-pip video {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    #self-pip canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      transform: scaleX(-1);
+      pointer-events: none;
+    }
+    #self-pip .label {
+      position: absolute;
+      bottom: 6px; left: 8px;
+      font-size: 10px;
+      color: rgba(255,255,255,0.7);
+      font-family: ui-monospace, monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
     #status {
       position: fixed; bottom: 24px; left: 50%;
       transform: translateX(-50%);
@@ -78,7 +121,23 @@
       letter-spacing: 0.04em;
       text-align: center;
       max-width: 80vw;
+      z-index: 15;
     }
+    body.live #status { display: none; }
+
+    #mode {
+      position: fixed; top: 12px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px; color: var(--fg-dim);
+      font-family: ui-monospace, monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      display: none;
+      z-index: 10;
+    }
+    body.live #mode { display: block; }
+    #mode b { color: var(--accent); font-weight: 600; }
+
     #panel {
       position: fixed; top: 16px; right: 16px;
       width: 260px;
@@ -119,7 +178,6 @@
       background: rgba(255,255,255,0.06);
       border-radius: 2px;
       overflow: hidden;
-      position: relative;
     }
     .feature .bar .fill {
       height: 100%;
@@ -150,16 +208,22 @@
   </style>
 </head>
 <body>
-  <div id="version">entrain · v0.1.0 · phase 1.1 — pose pipeline</div>
+  <div id="version">entrain · v0.2.0 · phase 1.2 — partner mirrors you</div>
+  <div id="mode">mode: <b>MIRROR</b></div>
 
   <div id="stage">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="overlay"></canvas>
+    <canvas id="partner"></canvas>
     <button id="start">Start camera</button>
   </div>
 
+  <div id="self-pip">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="label">you</div>
+  </div>
+
   <div id="panel">
-    <h3>derived features</h3>
+    <h3>derived features (yours)</h3>
     <div class="feature">
       <div class="label">motion</div>
       <div class="bar"><div class="fill" id="bar-motion"></div></div>
@@ -186,15 +250,55 @@
       <div class="val" id="val-focal">—</div>
     </div>
     <div id="notes">
-      Smell test: move around and watch the bars move with you. If skeleton tracks and features react to your motion, the substrate works.
+      MIRROR mode: partner copies your pose 1:1. Real partner behavior comes in Phase 2 (strategies + mood). For now: do anything, partner does it back.
       <br><br>
       <span id="fps">fps: —</span>
     </div>
   </div>
 
-  <div id="status">click "start camera" — needs webcam permission · runs entirely locally, no data leaves the browser</div>
+  <div id="status">click "start camera" — needs webcam permission · runs entirely locally</div>
 
   <script type="module">
+    // ─── frontend logging → backend ────────────────────────────────────
+    // Posts to /api/frontend-log (handled by serve.py) so errors/warns/info
+    // stream in the terminal alongside the dev server output.
+    function feLog(level, message, error, context) {
+      try {
+        fetch("/api/frontend-log", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            level,
+            message: String(message ?? ""),
+            stack: error?.stack ?? null,
+            context: context ?? null,
+            ts: new Date().toISOString(),
+          }),
+          keepalive: true,
+        }).catch(() => {});
+      } catch {}
+    }
+    window.addEventListener("error", (e) =>
+      feLog("error", e.message, e.error, `${e.filename}:${e.lineno}:${e.colno}`)
+    );
+    window.addEventListener("unhandledrejection", (e) => {
+      const r = e.reason;
+      feLog("error", "unhandled rejection: " + (r?.message ?? r),
+            r instanceof Error ? r : null);
+    });
+    const _origErr = console.error.bind(console);
+    console.error = (...a) => {
+      feLog("error", a.map(x => typeof x === "string" ? x : (x?.message ?? JSON.stringify(x))).join(" "));
+      _origErr(...a);
+    };
+    const _origWarn = console.warn.bind(console);
+    console.warn = (...a) => {
+      feLog("warn", a.map(x => typeof x === "string" ? x : (x?.message ?? JSON.stringify(x))).join(" "));
+      _origWarn(...a);
+    };
+    feLog("info", "entrain phase 1.2 page loaded");
+
+    // ─── imports ───────────────────────────────────────────────────────
     import {
       PoseLandmarker,
       FilesetResolver,
@@ -202,13 +306,15 @@
 
     const video = document.getElementById("video");
     const overlay = document.getElementById("overlay");
-    const ctx = overlay.getContext("2d");
+    const octx = overlay.getContext("2d");
+    const partner = document.getElementById("partner");
+    const pctx = partner.getContext("2d");
     const startBtn = document.getElementById("start");
     const statusEl = document.getElementById("status");
     const panelEl = document.getElementById("panel");
     const fpsEl = document.getElementById("fps");
 
-    // ─── pose landmarks (MediaPipe Pose: 33 keypoints) ───
+    // ─── pose landmarks (MediaPipe Pose: 33 keypoints) ─────────────────
     const KP = {
       NOSE: 0,
       L_SHOULDER: 11, R_SHOULDER: 12,
@@ -218,9 +324,7 @@
       L_KNEE: 25, R_KNEE: 26,
       L_ANKLE: 27, R_ANKLE: 28,
     };
-
-    // skeleton edges to draw
-    const EDGES = [
+    const EDGES_SELF = [
       [KP.L_SHOULDER, KP.R_SHOULDER],
       [KP.L_SHOULDER, KP.L_ELBOW], [KP.L_ELBOW, KP.L_WRIST],
       [KP.R_SHOULDER, KP.R_ELBOW], [KP.R_ELBOW, KP.R_WRIST],
@@ -234,29 +338,36 @@
     let lastVideoTime = -1;
     let lastFrameTs = performance.now();
     let fpsEma = 30;
-
-    // rolling buffer of recent landmarks for velocity features
-    const history = [];  // each entry: {t, lm: [{x,y,z}, ...]}
+    const history = [];
     const HISTORY_MS = 300;
 
+    // ─── boot ──────────────────────────────────────────────────────────
     async function init() {
+      startBtn.disabled = true;
       statusEl.textContent = "loading pose model…";
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
-      );
-      poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "GPU",
-        },
-        runningMode: "VIDEO",
-        numPoses: 1,
-        minPoseDetectionConfidence: 0.5,
-        minPosePresenceConfidence: 0.5,
-        minTrackingConfidence: 0.5,
-      });
-      statusEl.textContent = "model loaded. click start camera.";
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
+        );
+        poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "GPU",
+          },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.5,
+          minPosePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+        });
+        startBtn.disabled = false;
+        statusEl.textContent = "model loaded. click start camera.";
+        feLog("info", "pose model loaded");
+      } catch (err) {
+        statusEl.textContent = "model load failed: " + err.message;
+        feLog("error", "model load failed: " + err.message, err);
+      }
     }
 
     async function startCamera() {
@@ -268,29 +379,34 @@
           audio: false,
         });
         video.srcObject = stream;
-        await new Promise(res => (video.onloadedmetadata = res));
+        await new Promise((res) => (video.onloadedmetadata = res));
         await video.play();
-        sizeOverlay();
+        document.body.classList.add("live");
+        sizeCanvases();
         panelEl.classList.add("visible");
-        statusEl.textContent = "tracking. move around — watch the features react.";
+        feLog("info", "camera live", null, `${video.videoWidth}x${video.videoHeight}`);
         requestAnimationFrame(loop);
       } catch (err) {
         startBtn.classList.remove("hidden");
         statusEl.textContent = "camera denied or unavailable: " + err.message;
+        feLog("error", "camera start failed: " + err.message, err);
       }
     }
 
-    function sizeOverlay() {
-      const r = video.getBoundingClientRect();
-      overlay.width = r.width;
-      overlay.height = r.height;
-      overlay.style.width = r.width + "px";
-      overlay.style.height = r.height + "px";
-      overlay.style.left = r.left + "px";
-      overlay.style.top = r.top + "px";
-      overlay.style.position = "fixed";
+    function sizeCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+      // partner — match displayed size
+      const pRect = partner.getBoundingClientRect();
+      partner.width = pRect.width * dpr;
+      partner.height = pRect.height * dpr;
+      pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // self pip overlay — match displayed size
+      const oRect = overlay.getBoundingClientRect();
+      overlay.width = oRect.width * dpr;
+      overlay.height = oRect.height * dpr;
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    window.addEventListener("resize", sizeOverlay);
+    window.addEventListener("resize", sizeCanvases);
 
     function loop() {
       const now = performance.now();
@@ -304,128 +420,241 @@
         const result = poseLandmarker.detectForVideo(video, now);
         if (result.landmarks && result.landmarks.length > 0) {
           const lm = result.landmarks[0];
-          drawPose(lm);
           history.push({ t: now, lm });
           while (history.length > 0 && now - history[0].t > HISTORY_MS) history.shift();
+          drawSelfOverlay(lm);
+          drawPartner(lm);
           updateFeatures(lm);
         } else {
-          ctx.clearRect(0, 0, overlay.width, overlay.height);
+          octx.clearRect(0, 0, overlay.width, overlay.height);
+          pctx.clearRect(0, 0, partner.width, partner.height);
         }
       }
       requestAnimationFrame(loop);
     }
 
-    function drawPose(lm) {
-      const w = overlay.width;
-      const h = overlay.height;
-      ctx.clearRect(0, 0, w, h);
-
-      // edges
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(184, 168, 255, 0.7)";
-      for (const [a, b] of EDGES) {
+    // ─── self overlay (small skeleton on user pip) ─────────────────────
+    function drawSelfOverlay(lm) {
+      const w = overlay.getBoundingClientRect().width;
+      const h = overlay.getBoundingClientRect().height;
+      octx.clearRect(0, 0, w, h);
+      octx.lineWidth = 1.5;
+      octx.strokeStyle = "rgba(184, 168, 255, 0.65)";
+      for (const [a, b] of EDGES_SELF) {
         const pa = lm[a], pb = lm[b];
-        if (!pa || !pb) continue;
         if ((pa.visibility ?? 1) < 0.4 || (pb.visibility ?? 1) < 0.4) continue;
-        ctx.beginPath();
-        ctx.moveTo(pa.x * w, pa.y * h);
-        ctx.lineTo(pb.x * w, pb.y * h);
-        ctx.stroke();
+        octx.beginPath();
+        octx.moveTo(pa.x * w, pa.y * h);
+        octx.lineTo(pb.x * w, pb.y * h);
+        octx.stroke();
       }
-
-      // keypoints
-      ctx.fillStyle = "rgba(232, 232, 240, 0.95)";
+      octx.fillStyle = "rgba(232, 232, 240, 0.85)";
       for (let i = 0; i < lm.length; i++) {
         const p = lm[i];
         if ((p.visibility ?? 1) < 0.4) continue;
-        const r = i === KP.NOSE ? 6 : 3.5;
-        ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, r, 0, Math.PI * 2);
-        ctx.fill();
+        octx.beginPath();
+        octx.arc(p.x * w, p.y * h, i === KP.NOSE ? 3 : 1.6, 0, Math.PI * 2);
+        octx.fill();
       }
     }
 
-    // ─── derived features ───
-    function dist(a, b) {
-      const dx = a.x - b.x, dy = a.y - b.y;
-      return Math.hypot(dx, dy);
+    // ─── partner figure (mirrors user via MIRROR coupling) ─────────────
+    function drawPartner(lm) {
+      const rect = partner.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      pctx.clearRect(0, 0, w, h);
+
+      // visibility check — bail if torso isn't visible
+      const need = [KP.L_SHOULDER, KP.R_SHOULDER, KP.L_HIP, KP.R_HIP];
+      for (const k of need) {
+        if ((lm[k].visibility ?? 1) < 0.4) return;
+      }
+
+      // mirror x so partner reads like a mirror (visually matches user's mirrored video)
+      const pt = (i) => ({ x: 1 - lm[i].x, y: lm[i].y, v: lm[i].visibility ?? 1 });
+
+      const vidW = video.videoWidth || 1280;
+      const vidH = video.videoHeight || 720;
+
+      // body anchors
+      const ls = pt(KP.L_SHOULDER), rs = pt(KP.R_SHOULDER);
+      const lh = pt(KP.L_HIP),       rh = pt(KP.R_HIP);
+      const shoulderMid = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 };
+      const hipMid =      { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 };
+
+      // torso length in pixels-of-video
+      const torsoPx = Math.hypot(
+        (shoulderMid.x - hipMid.x) * vidW,
+        (shoulderMid.y - hipMid.y) * vidH
+      );
+      if (torsoPx < 20) return;
+
+      // map: hipMid → (canvas center, lower third); torso ~26% of canvas height
+      const targetTorso = h * 0.26;
+      const scale = targetTorso / torsoPx;
+      const cx = w / 2;
+      const cy = h * 0.62;
+      const toC = (p) => ({
+        x: cx + (p.x - hipMid.x) * vidW * scale,
+        y: cy + (p.y - hipMid.y) * vidH * scale,
+      });
+
+      // resolve all keypoints in canvas space
+      const c = {
+        ls: toC(ls), rs: toC(rs),
+        le: toC(pt(KP.L_ELBOW)),  re: toC(pt(KP.R_ELBOW)),
+        lw: toC(pt(KP.L_WRIST)),  rw: toC(pt(KP.R_WRIST)),
+        lh: toC(lh),               rh: toC(rh),
+        lk: toC(pt(KP.L_KNEE)),   rk: toC(pt(KP.R_KNEE)),
+        la: toC(pt(KP.L_ANKLE)),  ra: toC(pt(KP.R_ANKLE)),
+      };
+      const shoulderMidC = { x: (c.ls.x + c.rs.x) / 2, y: (c.ls.y + c.rs.y) / 2 };
+      const hipMidC      = { x: (c.lh.x + c.rh.x) / 2, y: (c.lh.y + c.rh.y) / 2 };
+
+      // head — placed above shoulders along the torso direction (more stable than nose alone)
+      const upX = shoulderMidC.x - hipMidC.x;
+      const upY = shoulderMidC.y - hipMidC.y;
+      const headR = Math.hypot(upX, upY) * 0.38;
+      const headC = {
+        x: shoulderMidC.x + upX * 0.55,
+        y: shoulderMidC.y + upY * 0.55,
+      };
+
+      // draw body limbs — thick rounded strokes
+      const stroke = getCss("--partner-stroke");
+      const fill   = getCss("--partner-fill");
+      pctx.strokeStyle = stroke;
+      pctx.fillStyle   = fill;
+      pctx.lineCap = "round";
+      pctx.lineJoin = "round";
+      pctx.lineWidth = Math.max(8, headR * 0.32);
+
+      const draw = (a, b, vis) => {
+        if (vis < 0.4) return;
+        pctx.beginPath();
+        pctx.moveTo(a.x, a.y);
+        pctx.lineTo(b.x, b.y);
+        pctx.stroke();
+      };
+      const v = (i) => (lm[i].visibility ?? 1);
+
+      // arms
+      draw(c.ls, c.le, Math.min(v(KP.L_SHOULDER), v(KP.L_ELBOW)));
+      draw(c.le, c.lw, Math.min(v(KP.L_ELBOW), v(KP.L_WRIST)));
+      draw(c.rs, c.re, Math.min(v(KP.R_SHOULDER), v(KP.R_ELBOW)));
+      draw(c.re, c.rw, Math.min(v(KP.R_ELBOW), v(KP.R_WRIST)));
+
+      // torso outline (slightly thicker block shape) — quad through shoulders & hips
+      pctx.beginPath();
+      pctx.moveTo(c.ls.x, c.ls.y);
+      pctx.lineTo(c.rs.x, c.rs.y);
+      pctx.lineTo(c.rh.x, c.rh.y);
+      pctx.lineTo(c.lh.x, c.lh.y);
+      pctx.closePath();
+      pctx.fillStyle = stroke + "40"; // semi-transparent hex (~25%)
+      pctx.fill();
+      pctx.strokeStyle = stroke;
+      pctx.stroke();
+
+      // legs
+      draw(c.lh, c.lk, Math.min(v(KP.L_HIP), v(KP.L_KNEE)));
+      draw(c.lk, c.la, Math.min(v(KP.L_KNEE), v(KP.L_ANKLE)));
+      draw(c.rh, c.rk, Math.min(v(KP.R_HIP), v(KP.R_KNEE)));
+      draw(c.rk, c.ra, Math.min(v(KP.R_ANKLE), v(KP.R_KNEE)));
+
+      // hands & feet
+      pctx.fillStyle = fill;
+      const r = pctx.lineWidth * 0.6;
+      for (const p of [c.lw, c.rw, c.la, c.ra]) {
+        pctx.beginPath();
+        pctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        pctx.fill();
+      }
+
+      // ── head + face ──
+      // skin
+      pctx.fillStyle = fill;
+      pctx.beginPath();
+      pctx.arc(headC.x, headC.y, headR, 0, Math.PI * 2);
+      pctx.fill();
+
+      // eyes (two small filled circles)
+      const eyeOffsetX = headR * 0.36;
+      const eyeOffsetY = -headR * 0.10;
+      const eyeR = headR * 0.13;
+      const faceInk = getCss("--face-ink");
+      pctx.fillStyle = faceInk;
+      pctx.beginPath();
+      pctx.arc(headC.x - eyeOffsetX, headC.y + eyeOffsetY, eyeR, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.beginPath();
+      pctx.arc(headC.x + eyeOffsetX, headC.y + eyeOffsetY, eyeR, 0, Math.PI * 2);
+      pctx.fill();
+
+      // mouth — soft curve, opens slightly with motion energy
+      const m = currentMotion;
+      const mouthW = headR * (0.42 + m * 0.25);
+      const mouthOpen = headR * (0.06 + m * 0.30);
+      pctx.strokeStyle = faceInk;
+      pctx.lineWidth = Math.max(2, headR * 0.10);
+      pctx.beginPath();
+      pctx.ellipse(headC.x, headC.y + headR * 0.40, mouthW * 0.5, mouthOpen, 0, 0, Math.PI * 2);
+      pctx.stroke();
     }
+
+    function getCss(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    // ─── derived features ──────────────────────────────────────────────
+    let currentMotion = 0;
+    function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
     function motionEnergy() {
-      // sum of keypoint speeds over the rolling window, normalized
       if (history.length < 2) return 0;
-      const oldest = history[0];
-      const newest = history[history.length - 1];
+      const oldest = history[0], newest = history[history.length - 1];
       const dt = (newest.t - oldest.t) / 1000;
       if (dt <= 0) return 0;
-      const tracked = [
-        KP.L_WRIST, KP.R_WRIST, KP.L_ELBOW, KP.R_ELBOW,
-        KP.L_SHOULDER, KP.R_SHOULDER, KP.L_HIP, KP.R_HIP, KP.NOSE,
-      ];
+      const tracked = [KP.L_WRIST, KP.R_WRIST, KP.L_ELBOW, KP.R_ELBOW, KP.L_SHOULDER, KP.R_SHOULDER, KP.L_HIP, KP.R_HIP, KP.NOSE];
       let total = 0;
-      for (const i of tracked) {
-        total += dist(oldest.lm[i], newest.lm[i]);
-      }
-      return Math.min(1, (total / tracked.length) / dt * 3.5);
+      for (const i of tracked) total += dist(oldest.lm[i], newest.lm[i]);
+      return Math.min(1, total / tracked.length / dt * 3.5);
     }
-
-    function torsoLength(lm) {
+    function torsoMids(lm) {
       const shoulderMid = { x: (lm[KP.L_SHOULDER].x + lm[KP.R_SHOULDER].x) / 2, y: (lm[KP.L_SHOULDER].y + lm[KP.R_SHOULDER].y) / 2 };
-      const hipMid = { x: (lm[KP.L_HIP].x + lm[KP.R_HIP].x) / 2, y: (lm[KP.L_HIP].y + lm[KP.R_HIP].y) / 2 };
-      return { length: dist(shoulderMid, hipMid), shoulderMid, hipMid };
+      const hipMid =      { x: (lm[KP.L_HIP].x + lm[KP.R_HIP].x) / 2,           y: (lm[KP.L_HIP].y + lm[KP.R_HIP].y) / 2 };
+      return { shoulderMid, hipMid, length: dist(shoulderMid, hipMid) };
     }
-
     function openness(lm) {
-      // distance from each wrist to opposite shoulder, normalized by torso
-      const { length } = torsoLength(lm);
+      const { length } = torsoMids(lm);
       if (length < 1e-4) return 0;
       const a = dist(lm[KP.L_WRIST], lm[KP.R_SHOULDER]);
       const b = dist(lm[KP.R_WRIST], lm[KP.L_SHOULDER]);
       return Math.min(1, (a + b) / 2 / length / 1.6);
     }
-
     function symmetry(lm) {
-      // mirror L keypoints across the body's vertical midline and compare to R
-      const pairs = [
-        [KP.L_SHOULDER, KP.R_SHOULDER],
-        [KP.L_ELBOW, KP.R_ELBOW],
-        [KP.L_WRIST, KP.R_WRIST],
-        [KP.L_HIP, KP.R_HIP],
-        [KP.L_KNEE, KP.R_KNEE],
-        [KP.L_ANKLE, KP.R_ANKLE],
-      ];
+      const pairs = [[KP.L_SHOULDER, KP.R_SHOULDER], [KP.L_ELBOW, KP.R_ELBOW], [KP.L_WRIST, KP.R_WRIST], [KP.L_HIP, KP.R_HIP], [KP.L_KNEE, KP.R_KNEE], [KP.L_ANKLE, KP.R_ANKLE]];
       const cx = (lm[KP.L_SHOULDER].x + lm[KP.R_SHOULDER].x) / 2;
       let diff = 0;
       for (const [l, r] of pairs) {
         const lMirroredX = 2 * cx - lm[l].x;
-        const dx = lMirroredX - lm[r].x;
-        const dy = lm[l].y - lm[r].y;
-        diff += Math.hypot(dx, dy);
+        diff += Math.hypot(lMirroredX - lm[r].x, lm[l].y - lm[r].y);
       }
-      diff /= pairs.length;
-      return Math.max(0, 1 - diff * 6);  // higher = more symmetric
+      return Math.max(0, 1 - (diff / pairs.length) * 6);
     }
-
     function verticality(lm) {
-      const { shoulderMid, hipMid } = torsoLength(lm);
+      const { shoulderMid, hipMid } = torsoMids(lm);
       const dx = shoulderMid.x - hipMid.x;
       const dy = hipMid.y - shoulderMid.y;
-      return Math.atan2(dx, dy) * 180 / Math.PI;  // 0 = perfectly upright, +ve = lean right (from user's POV since mirrored), -ve = lean left
+      return Math.atan2(dx, dy) * 180 / Math.PI;
     }
-
     function focalLimb() {
       if (history.length < 2) return "—";
-      const oldest = history[0];
-      const newest = history[history.length - 1];
+      const oldest = history[0], newest = history[history.length - 1];
       const dt = (newest.t - oldest.t) / 1000;
       if (dt <= 0) return "—";
-      const limbs = [
-        ["L arm", KP.L_WRIST],
-        ["R arm", KP.R_WRIST],
-        ["L leg", KP.L_ANKLE],
-        ["R leg", KP.R_ANKLE],
-        ["head",  KP.NOSE],
-      ];
+      const limbs = [["L arm", KP.L_WRIST], ["R arm", KP.R_WRIST], ["L leg", KP.L_ANKLE], ["R leg", KP.R_ANKLE], ["head", KP.NOSE]];
       let max = 0, name = "—";
       for (const [n, k] of limbs) {
         const d = dist(oldest.lm[k], newest.lm[k]) / dt;
@@ -433,32 +662,23 @@
       }
       return max < 0.05 ? "still" : name;
     }
-
     function updateFeatures(lm) {
       const m = motionEnergy();
-      const o = openness(lm);
-      const s = symmetry(lm);
-      const v = verticality(lm);
-      const f = focalLimb();
-
+      currentMotion = m;
+      const o = openness(lm), s = symmetry(lm), v = verticality(lm), f = focalLimb();
       setBar("motion", m, m.toFixed(2));
       setBar("open", o, o.toFixed(2));
       setBar("sym", s, s.toFixed(2));
       setBar("vert", Math.min(1, Math.abs(v) / 30), v.toFixed(0) + "°");
       document.getElementById("val-focal").textContent = f;
     }
-
     function setBar(name, fill01, valueText) {
       document.getElementById("bar-" + name).style.width = (fill01 * 100).toFixed(0) + "%";
       document.getElementById("val-" + name).textContent = valueText;
     }
 
     startBtn.addEventListener("click", startCamera);
-
-    // boot
-    init().catch(err => {
-      statusEl.textContent = "init failed: " + err.message;
-    });
+    init();
   </script>
 </body>
 </html>

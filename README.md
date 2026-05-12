@@ -21,14 +21,17 @@ Tracking work in beads — `bd ready` to see what's next.
 ## Run
 
 ```bash
-./serve.sh
+./serve.py
 # → http://localhost:8731 (auto-increments if 8731 is taken)
 ```
 
 Then open the URL in Chrome / Safari / any modern browser, click **Start camera**, grant permission, and move around. You should see:
-- A live skeleton tracking your body
-- Five derived features (motion / openness / symmetry / verticality / focal limb) reacting to your motion
+- A doodled partner figure in the middle of the screen, mirroring your pose 1:1
+- Yourself in a small webcam pip (bottom-left) with skeleton overlay
+- Five derived features (motion / openness / symmetry / verticality / focal limb) in the panel (top-right)
 - ~30fps on a recent Mac
+
+Browser-side errors / warnings / info posts to `/api/frontend-log` and stream in the terminal as `[FE-ERROR]`, `[FE-WARN]`, `[FE-INFO]` lines.
 
 Everything runs locally. No data leaves the browser.
 
